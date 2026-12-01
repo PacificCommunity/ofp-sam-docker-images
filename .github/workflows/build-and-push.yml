@@ -1,212 +1,153 @@
-name: Build and Push Docker Images to GHCR (User-Specified or Auto-Increment Version)
+name: Build and publish images
+
+# Each top-level folder with a Dockerfile is one image,
+# published as ghcr.io/pacificcommunity/<folder>:v<version> and :latest.
+# A push to main rebuilds the folders it changed. Run the workflow by hand to
+# set a version, or to rebuild named folders.
 
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Specify a custom version (e.g., 1.5). Leave empty for auto-increment."
+        description: "Version to publish (e.g. 1.5). Empty = next minor version."
         required: false
         default: ""
-
+      folders:
+        description: "Folders to build, space-separated. Empty = folders changed by the last commit."
+        required: false
+        default: ""
   push:
-    branches:
-      - main
-    paths:
-      - "**/**"  # Detect changes at any path
+    branches: [main]
 
 permissions:
   contents: read
   packages: write
+  issues: write   # to open a "make this image public" reminder
 
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
-
     env:
-      DOCKER_CONFIG: /tmp/docker-config  # ephemeral Docker config folder
+      DOCKER_CONFIG: /tmp/docker-config  # ephemeral Docker config
 
     steps:
-      ##################################################################
-      # 1) CHECK OUT CODE
-      ##################################################################
-      - name: Checkout Repository
-        uses: actions/checkout@v3
+      - name: Check out
+        uses: actions/checkout@v4
         with:
-          fetch-depth: 2  # Ensure we have a previous commit if it exists
+          fetch-depth: 2
 
-      ##################################################################
-      # 2) PREPARE EPHEMERAL DOCKER CONFIG
-      ##################################################################
-      - name: Prepare Ephemeral Docker Config
+      - name: Prepare Docker
         run: mkdir -p /tmp/docker-config
 
-      - name: Set Up Docker Buildx
+      - name: Set up Buildx
         uses: docker/setup-buildx-action@v3
 
-      ##################################################################
-      # 3) CONVERT REPO OWNER TO LOWERCASE
-      ##################################################################
-      - name: Convert Repository Owner to Lowercase
-        run: echo "OWNER=$(echo ${{ github.repository_owner }} | tr '[:upper:]' '[:lower:]')" >> $GITHUB_ENV
+      - name: Lower-case owner
+        run: echo "OWNER=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_ENV"
 
-      ##################################################################
-      # 4) DETECT CHANGED DIRECTORIES
-      ##################################################################
-      - name: Detect Changed Directories
-        id: detect
+      - name: Find image folders to build
         run: |
-          echo "=== Detecting changed top-level directories ==="
-
-          # If there's a previous commit, find changed directories
-          if git rev-parse HEAD^ >/dev/null 2>&1; then
-            CHANGED_DIRS=$(git diff --name-only HEAD^ HEAD -- | awk -F/ '{print $1}' | sort -u | grep -v '^\.' || true)
+          if [ -n "${{ github.event.inputs.folders }}" ]; then
+            CANDIDATES="${{ github.event.inputs.folders }}"
+          elif git rev-parse HEAD^ >/dev/null 2>&1; then
+            CANDIDATES=$(git diff --name-only HEAD^ HEAD -- | awk -F/ 'NF>1{print $1}' | sort -u)
           else
-            # If first commit, consider all top-level directories
-            CHANGED_DIRS=$(ls -d */ | cut -f1 -d'/' | grep -v '^\.' || true)
+            CANDIDATES=$(ls -d */ | tr -d /)
           fi
+          DIRS=""
+          for d in $CANDIDATES; do
+            case "$d" in .*|_*) continue ;; esac          # .github, _template
+            [ -f "$d/Dockerfile" ] && DIRS="$DIRS $d"
+          done
+          echo "Image folders: ${DIRS:-none}"
+          echo "DIRS=$DIRS" >> "$GITHUB_ENV"
 
-          echo "Raw changed directories: $CHANGED_DIRS"
-
-          # Convert to space-separated for looping
-          echo "CHANGED_DIRS=$(echo "$CHANGED_DIRS" | tr '\n' ' ')" >> $GITHUB_ENV
-
-      ##################################################################
-      # 5) LOG IN TO GHCR (SECURELY, WITH EPHEMERAL CONFIG)
-      ##################################################################
-      - name: Log in to GitHub Container Registry
+      - name: Check folders are safe to publish
+        if: env.DIRS != ''
         run: |
-          echo "${{ secrets.GHCR_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          echo "Successfully logged in using ephemeral Docker config at $DOCKER_CONFIG"
+          for d in $DIRS; do .github/scripts/check-public-safe.sh "$d"; done
 
-      ##################################################################
-      # 6) BUILD AND PUSH DOCKER IMAGES
-      ##################################################################
-      - name: Build and Push Docker Images
+      - name: Log in to GHCR
+        if: env.DIRS != ''
+        run: echo "${{ secrets.GHCR_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Build, test and push
+        if: env.DIRS != ''
         env:
           BUILD_GITHUB_PAT: ${{ secrets.PRIVATE_GITHUB_PAT }}
+          FALLBACK_PAT: ${{ secrets.GHCR_TOKEN }}
+          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          USER_VERSION: ${{ github.event.inputs.version }}
         run: |
-          BUILD_PAT="$BUILD_GITHUB_PAT"
-          if [ -z "$BUILD_PAT" ]; then
-            BUILD_PAT="${{ secrets.GHCR_TOKEN }}"
-            echo "PRIVATE_GITHUB_PAT is not set; GHCR_TOKEN will be used only for Dockerfiles that request github_pat."
-          else
-            echo "PRIVATE_GITHUB_PAT is available for Dockerfiles that request github_pat."
-          fi
+          set -euo pipefail
+          [ -n "${BUILD_GITHUB_PAT:-}" ] || BUILD_GITHUB_PAT="${FALLBACK_PAT:-}"
+          export BUILD_GITHUB_PAT
+          SOURCE="https://github.com/${{ github.repository }}"
+          {
+            echo "## Published images"
+            echo
+            echo "| Image | Version | Visibility | Pull |"
+            echo "|---|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
 
-          if [ -n "$BUILD_PAT" ]; then
-            export BUILD_GITHUB_PAT="$BUILD_PAT"
-          fi
+          next_version() {  # $1 = package name
+            local api latest major minor
+            api=$(curl -s -H "Authorization: Bearer $GHCR_TOKEN" -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/orgs/$OWNER/packages/container/$1/versions?per_page=100")
+            if [ "$(echo "$api" | jq -r 'type' 2>/dev/null)" != "array" ]; then echo "1.0"; return; fi
+            latest=$(echo "$api" | jq -r '[.[].metadata.container.tags[]?] | map(select(test("^v?[0-9]+\\.[0-9]+$"))) | .[]' \
+              | sed 's/^v//' | sort -V | tail -n1)
+            [ -n "$latest" ] || { echo "1.0"; return; }
+            major=${latest%%.*}; minor=${latest#*.}
+            if [ "$minor" -ge 10 ]; then echo "$((major + 1)).0"; else echo "$major.$((minor + 1))"; fi
+          }
 
-          # If no directories changed, skip
-          if [ -z "${{ env.CHANGED_DIRS }}" ]; then
-            echo "No top-level directories changed. Skipping build."
-            exit 0
-          fi
-
-          echo "Directories to process: ${{ env.CHANGED_DIRS }}"
-
-          # We do NOT use ${{ env.OWNER }} here.
-          # Instead, we call GitHub's actual repository_owner as returned (possibly uppercase).
-          REAL_OWNER="${{ github.repository_owner }}"
-
-          # Check if user provided a custom version
-          USER_SPECIFIED_VERSION="${{ github.event.inputs.version }}"
-          echo "User-specified version: $USER_SPECIFIED_VERSION (empty = auto)"
-
-          for dir in ${{ env.CHANGED_DIRS }}; do
-            if [ ! -d "$dir" ]; then
-              echo "Skipping '$dir' (not a directory)."
-              continue
-            fi
-
-            echo "=== Processing directory: $dir ==="
-
-            # If user specified a version, use it; otherwise auto-detect
-            if [ -n "$USER_SPECIFIED_VERSION" ]; then
-              NEW_VERSION="$USER_SPECIFIED_VERSION"
-              echo "Using user-specified version: $NEW_VERSION"
-            else
-              ##################################################################
-              # AUTO-INCREMENT LOGIC (MODIFIED)
-              ##################################################################
-              PACKAGE_URL="https://api.github.com/orgs/${{ env.OWNER }}/packages/container/$dir/versions"
-              echo "Fetching GHCR versions from: $PACKAGE_URL"
-
-              API_RESPONSE=$(curl -s \
-                -H "Authorization: Bearer ${{ secrets.GHCR_TOKEN }}" \
-                -H "Accept: application/vnd.github.v3+json" \
-                "$PACKAGE_URL")
-
-              echo "GHCR API Response: $API_RESPONSE"
-
-              # If package not found => start at 1.0
-              if echo "$API_RESPONSE" | grep -q '"message": "Package not found."'; then
-                NEW_VERSION="1.0"
-                echo "Package '$dir' not found. Starting at version 1.0."
-              else
-                # Check if GHCR returned a valid array
-                IS_ARRAY=$(echo "$API_RESPONSE" | jq -r 'type' 2>/dev/null || true)
-                if [ "$IS_ARRAY" != "array" ]; then
-                  NEW_VERSION="1.0"
-                  echo "GHCR response not an array. Starting at 1.0."
-                else
-                  # Regex allows optional 'v' prefix: ^v?[0-9]+\.[0-9]+$
-                  VERSION_TAGS=$(echo "$API_RESPONSE" | jq -r '
-                  [.[].metadata.container.tags? // [] | .[]]
-                  | map(select(test("^v?[0-9]+\\.[0-9]+$") and . != "latest"))
-                  | .[]
-                ' | sed 's/^v//' | sort -V | tail -n1)
-                  if [ -z "$VERSION_TAGS" ] || [ "$VERSION_TAGS" = "null" ]; then
-                    NEW_VERSION="1.0"
-                    echo "No valid versions found for '$dir'. Starting at 1.0."
-                  else
-                    # Strip leading 'v' if present
-                    CLEAN_VERSION=$(echo "$VERSION_TAGS" | sed 's/^v//')
-
-                    # Extract major and minor version numbers
-                    MAJOR=$(echo "$CLEAN_VERSION" | cut -d. -f1)
-                    MINOR=$(echo "$CLEAN_VERSION" | cut -d. -f2)
-
-                    # If minor version reaches 10, increment major version and reset minor to 0
-                    if [ "$MINOR" -ge 10 ]; then
-                      NEW_VERSION="$((MAJOR + 1)).0"
-                    else
-                      NEW_VERSION="$MAJOR.$((MINOR + 1))"
-                    fi
-
-                    echo "Latest version: $CLEAN_VERSION => Incremented to: $NEW_VERSION"
-                  fi
-                fi
-              fi
-            fi
-
-            echo "Final version for '$dir': $NEW_VERSION"
-
-            IMAGE_NAME="ghcr.io/${{ env.OWNER }}/$dir"
-            echo "Docker Image Name: $IMAGE_NAME"
-            echo "=== Building Docker image: $IMAGE_NAME:v$NEW_VERSION ==="
-
-            BUILD_ARGS=(
-              -t "$IMAGE_NAME:v$NEW_VERSION"
-              -t "$IMAGE_NAME:latest"
-            )
-
+          for dir in $DIRS; do
+            echo "::group::$dir"
+            VERSION="${USER_VERSION:-$(next_version "$dir")}"
+            IMAGE="ghcr.io/$OWNER/$dir"
+            ARGS=(-t "$IMAGE:v$VERSION" -t "$IMAGE:latest"
+                  --label "org.opencontainers.image.source=$SOURCE"
+                  --label "org.opencontainers.image.version=$VERSION"
+                  --label "org.opencontainers.image.revision=${{ github.sha }}")
             if grep -q "id=github_pat" "$dir/Dockerfile"; then
-              if [ -z "${BUILD_GITHUB_PAT:-}" ]; then
-                echo "Dockerfile '$dir/Dockerfile' requests github_pat, but no suitable GitHub token is available." >&2
-                exit 1
-              fi
-              BUILD_ARGS=(--secret id=github_pat,env=BUILD_GITHUB_PAT "${BUILD_ARGS[@]}")
-            else
-              echo "Dockerfile '$dir/Dockerfile' does not request github_pat; building without private build secrets."
+              [ -n "$BUILD_GITHUB_PAT" ] || { echo "::error::$dir needs a github_pat build secret (set PRIVATE_GITHUB_PAT)"; exit 1; }
+              ARGS=(--secret id=github_pat,env=BUILD_GITHUB_PAT "${ARGS[@]}")
             fi
 
-            docker build "${BUILD_ARGS[@]}" "$dir/"
-            docker push "$IMAGE_NAME:v$NEW_VERSION"
-            docker push "$IMAGE_NAME:latest"
-            
-            echo "=== Done with $dir (version $NEW_VERSION) ==="
-          
-          done
+            docker build "${ARGS[@]}" "$dir/"
 
-          echo "=== All directories processed ==="
+            # Optional smoke test: <folder>/test.sh runs inside the new image.
+            if [ -f "$dir/test.sh" ]; then
+              echo "Running $dir/test.sh inside the image"
+              docker run --rm -v "$PWD/$dir/test.sh:/tmp/image-test.sh:ro" --entrypoint /bin/sh "$IMAGE:v$VERSION" /tmp/image-test.sh
+            fi
+
+            docker push "$IMAGE:v$VERSION"
+            docker push "$IMAGE:latest"
+
+            # New packages start private. Remind people to make public ones public.
+            VIS=$(curl -s -H "Authorization: Bearer $GHCR_TOKEN" -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/orgs/$OWNER/packages/container/$dir" | jq -r '.visibility // "unknown"')
+            SETTINGS="https://github.com/orgs/${{ github.repository_owner }}/packages/container/$dir/settings"
+            echo "| \`$dir\` | v$VERSION | $VIS | \`docker pull $IMAGE:v$VERSION\` |" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$VIS" != "public" ] && [ ! -f "$dir/.private-image" ]; then
+              echo "::warning::$IMAGE is $VIS. Make it public (one click, once): $SETTINGS"
+              TITLE="Make image $dir public"
+              OPEN=$(gh issue list --repo "${{ github.repository }}" --state open --search "in:title \"$TITLE\"" --json number -q length || echo 1)
+              if [ "$OPEN" = "0" ]; then
+                BODY="\`$IMAGE\` was published but is **$VIS**, so pulling it needs a login and may cost money.
+
+          To make it public (once; later versions stay public):
+          1. Open $SETTINGS
+          2. Danger Zone -> **Change visibility** -> **Public**, and confirm.
+
+          GitHub has no API for this step, so a package admin clicks it. Close this issue when done.
+          If this image must stay private, add an empty \`$dir/.private-image\` file instead."
+                gh issue create --repo "${{ github.repository }}" --title "$TITLE" --body "$BODY" \
+                  || echo "::warning::Could not open the reminder issue"
+              fi
+            fi
+            echo "::endgroup::"
+          done

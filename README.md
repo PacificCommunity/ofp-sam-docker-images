@@ -1,64 +1,80 @@
-![Workflow Status](https://github.com/PacificCommunity/ofp-sam-docker-images/actions/workflows/build-and-push.yml/badge.svg)
+![Build status](https://github.com/PacificCommunity/ofp-sam-docker-images/actions/workflows/build-and-push.yml/badge.svg)
 
-For reproducibility, each top-level directory contains a Dockerfile and associated files to build a Docker image. The GitHub Actions workflow automatically builds and pushes these images to GitHub Container Registry (GHCR) under the `PacificCommunity` organisation.
+# OFP-SAM Docker images
 
-The pushed images are available at:
+Reproducible runtime images for OFP-SAM stock assessment work, published to
+the GitHub Container Registry. Each top-level folder is one image:
 
-https://github.com/orgs/PacificCommunity/packages
+```
+ghcr.io/pacificcommunity/<folder>:v<version>   # fixed version (use this in analyses)
+ghcr.io/pacificcommunity/<folder>:latest       # newest build
+```
 
-# Overview
+All published images: https://github.com/orgs/PacificCommunity/packages?repo_name=ofp-sam-docker-images
 
-This repository includes a GitHub Actions workflow that:
+## Use an image
 
-1. Detects changed top-level directories (e.g., `skj-2025/`, `yft-2025/`).
-2. Builds Docker images for each changed directory.
-3. Pushes them to GitHub Container Registry (GHCR) under the `pacificcommunity` organisation.
-4. Either uses a user-specified version (provided via `workflow_dispatch`) or automatically increments the minor version if previous tags exist.
+```bash
+docker pull ghcr.io/pacificcommunity/fisheries-workflow:latest
+docker run --rm -it -v "$PWD":/work ghcr.io/pacificcommunity/fisheries-workflow:latest
+```
 
-# Key Features
+Public images need no login. Pin a version tag (`:v1.4`) in anything you want
+to reproduce later. Folder READMEs, where present, describe the contents.
 
-- **Auto-incrementing version**:
-  - Scans GHCR for the highest existing tag (e.g., `v1.4` or `1.4`) and increments to `1.5`.
-  - Defaults to `1.0` if no valid version is found or the package does not exist.
+## Add an image
 
-- **User-specified version**:
-  - If you manually dispatch the workflow and enter a version (e.g., `2.3`), that overrides auto-increment.
+1. Copy `_template/` to a new folder named after the image (lower case, e.g. `yft-2026/`).
+2. Edit the `Dockerfile`; put a quick check in `test.sh` (it runs inside the
+   built image and stops the push if it fails).
+3. Open a pull request. After it merges to `main`, the workflow builds the
+   image, runs `test.sh`, and pushes `:v1.0` and `:latest`.
+4. **Make it public, once.** New packages start private and GitHub offers no
+   API to change that, so the workflow opens an issue "Make image <folder>
+   public" with a direct link. Open it, choose *Danger Zone -> Change
+   visibility -> Public*, and close the issue. Later versions stay public.
 
-- **Top-level directory detection**:
-  - Each changed directory is treated as a separate container image.
+## Update an image
 
-# Notable Images
+Change files in its folder and merge to `main`. The version goes up by one
+minor step (`v1.4` -> `v1.5`; `v1.10` -> `v2.0`). To choose the version, or to
+rebuild without a change, run the workflow by hand (*Actions -> Build and
+publish images -> Run workflow*) with a version and/or folder names.
 
-- `fisheries-workflow/`: Preserved R, RTMB and Quarto runtime for the fisheries
-  workflow paper and demonstration, covering data preparation, CPUE
-  standardisation, stock assessment and management strategy evaluation.
-  See its [Dockerfile and run instructions](fisheries-workflow/README.md).
-- `bet2026-flow/`: Public BET 2026 Kflow runtime with MFCL, Quarto, and
-  non-sensitive dependencies. Private flow packages are installed or updated
-  only at runtime when `GIT_PAT` or `GITHUB_PAT` is provided.
+## Public means public
 
-# Adding or Updating Docker Images
+Anyone can download a public image and read every file in it.
 
-## Adding a New Docker Image for a New Project
+- Never include confidential data, credentials, tokens, private keys, or
+  internal hostnames and paths.
+- Never pass a token with `ARG` or `ENV`; it stays in the image history. If a
+  build must read a private repository, use the BuildKit secret
+  (`RUN --mount=type=secret,id=github_pat ...`); the workflow supplies it.
+  Better still, install private packages when the container runs.
+- Data files that are meant to be public: list them in `<folder>/PUBLIC_DATA`.
+- An image that must stay private: add an empty `<folder>/.private-image`
+  file (no public reminder; data files allowed; secrets still refused).
 
-1. Create a **new folder** at the top level of this repository, for example `tuna-2025/`.
-2. Put a **Dockerfile** inside that folder.
-3. Commit and push your changes (this will trigger the GitHub Actions workflow). 
-   - The GitHub Actions workflow will detect the new directory, build a new Docker image, and push it to GHCR.
-   - If the Dockerfile installs from a private GitHub repository, add a repository secret named `PRIVATE_GITHUB_PAT` with read access to that repository. Docker builds can then consume it via BuildKit secrets.
-4. Make the package public (if non-sensitive and intended for public use) so that others can access it without authentication by going to https://github.com/orgs/PacificCommunity/packages and clicking on the package name. 
-   - Click on the “Settings” tab and change the visibility to “Public”.
+Before every build the workflow runs `.github/scripts/check-public-safe.sh`,
+which stops on secret files, tokens and credential `ARG`/`ENV` lines, and
+warns about data files. Run it locally with
+`.github/scripts/check-public-safe.sh <folder>`.
 
-## Updating an Existing Docker Image
+## Notable images
 
-1. **Modify** the Dockerfile in one of the existing folders (e.g. `skj-2025/Dockerfile`).
-2. Commit and push your changes  (this will trigger the GitHub Actions workflow).   
-   - The workflow detects changes in that directory’s Dockerfile and automatically rebuilds and pushes an updated image to GHCR.
+- `fisheries-workflow/`: R, RTMB and Quarto runtime for the fisheries
+  workflow paper and demonstration (data preparation, CPUE standardisation,
+  stock assessment, management strategy evaluation). See its
+  [README](fisheries-workflow/README.md).
+- `bet2026-flow/`: BET 2026 Kflow runtime with MFCL, Quarto and non-sensitive
+  dependencies. Private flow packages are installed at run time when
+  `GIT_PAT` or `GITHUB_PAT` is provided.
+- `cpue-workshop/`: minimal Python and SQLite runtime for the synthetic
+  longline CPUE workshop.
 
-# Automatic GitHub Actions Trigger
+## Repository secrets
 
-- **Workflow trigger**:  
-  Whenever you push changes (especially Dockerfile changes), GitHub Actions automatically runs the build-and-push workflow. If anything goes wrong in the build or push process, the workflow will **fail**, and you can check the logs in the “Actions” tab for details.
-
-- **Failing workflow**:  
-  If the Docker build fails, version detection fails, or pushing to GHCR fails, you will see a **red “X”** in the GitHub Actions run. View the logs to diagnose and fix the issue before retrying.
+| Secret | Used for |
+|---|---|
+| `GHCR_TOKEN` | Push to GHCR and read package versions/visibility (`write:packages`, `read:packages`). |
+| `PRIVATE_GITHUB_PAT` | Optional. Read access to private repositories for Dockerfiles that use `id=github_pat`. |
