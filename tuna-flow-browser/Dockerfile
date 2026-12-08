@@ -31,4 +31,8 @@ RUN python3 -m pip install --no-cache-dir --break-system-packages \
       "playwright==${PLAYWRIGHT_VERSION}" "greenlet==${GREENLET_VERSION}" && \
     python3 -c "import playwright, greenlet; print('playwright', '${PLAYWRIGHT_VERSION}', 'greenlet', greenlet.__version__)"
 
+# /usr/bin/google-chrome becomes a launcher that falls back to a writable home.
+COPY chrome-launcher.sh /usr/local/bin/google-chrome-launcher
+RUN ln -sf /usr/local/bin/google-chrome-launcher /usr/bin/google-chrome
+
 ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
