@@ -19,6 +19,9 @@ python3 /tmp/browser-check.py
 # Batch jobs run as a user without a writable home; Chrome must start there too.
 HOME=/nonexistent setpriv --reuid=65534 --regid=65534 --clear-groups python3 /tmp/browser-check.py
 [ ! -e /nonexistent ] || { echo "the launcher created HOME=/nonexistent"; exit 1; }
+# Root could create HOME; the launcher must not.
+HOME=/nonexistent /usr/bin/google-chrome --version
+[ ! -e /nonexistent ] || { echo "the launcher created HOME=/nonexistent as root"; exit 1; }
 
 # Launcher cases. Each starts Chrome through a command name as a given uid and
 # loads a page; page_loads fails if Chrome did not start.
