@@ -15,7 +15,7 @@ cat > "$work/fit.R" <<'RS'
 options(warn = 2) # a version mismatch between TMB, RTMB and Matrix is only a warning
 cat(R.version.string, "\n")
 stopifnot(
-  getRversion() == "4.6.1",
+  getRversion() == "4.6.2",
   packageVersion("TMB") == "1.9.27",
   packageVersion("RTMB") == "3.0"
 )
@@ -57,11 +57,13 @@ cat("sum:", 40 + 2)
 ```
 QMD
 
-# The MFCL executables are the recorded ones.
+# The MFCL executables are the recorded ones and start on this system: without
+# arguments they print their usage and stop.
 for exe in mfclo64 mfclo64_2023_diagnostic_2.2.2.0; do
   test -x "/home/mfcl/$exe"
   sha="$(grep -oE '[0-9a-f]{64}' "/home/mfcl/$exe.version" | head -n 1)"
   echo "$sha  /home/mfcl/$exe" | sha256sum -c -
+  (cd "$work" && "/home/mfcl/$exe" 2>&1 || true) | grep -q '^Usage  progname datafile'
 done
 test "$(sha256sum < "$MFCL_EXECUTABLE")" = "$MFCL_EXECUTABLE_SHA256  -"
 
