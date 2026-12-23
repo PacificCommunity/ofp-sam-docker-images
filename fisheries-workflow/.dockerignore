@@ -3,3 +3,4 @@
 !packages.lock.json
 !install-runtime.py
 !smoke.qmd
+!check-runtime.py
