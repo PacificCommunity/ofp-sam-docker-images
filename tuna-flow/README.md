@@ -3,6 +3,7 @@
 Docker image for running tuna assessment Kflow workflows:
 
 ```text
+ghcr.io/pacificcommunity/tuna-flow:v2.7
 ghcr.io/pacificcommunity/tuna-flow:v2.6
 ghcr.io/pacificcommunity/tuna-flow:v2.5
 ghcr.io/pacificcommunity/tuna-flow:v2.4
@@ -37,7 +38,7 @@ Current MFCL executable:
   - `/home/mfcl/mfclo64_2026`
   - `/home/mfcl/mfclo64_2026_07_26_v26_tag_premix_rr_fix`
 
-`tuna-flow:v2.6` contains a custom build based on MULTIFAN-CL 2.2.7.9. It
+`tuna-flow:v2.6` and `v2.7` contain a custom build based on MULTIFAN-CL 2.2.7.9. It
 retains the strict conditional post-mixing tag bootstrap interface and the DM
 report guard from `v2.5`. It also applies tag flag 2 consistently by excluding
 reporting rates from expected tag returns during pre-mixing periods.
@@ -84,6 +85,25 @@ Version `v2.1` preinstalls the public RTMB toolchain used by `mfclrtmb`:
 - `RcppEigen`
 - `TMB`
 - `RTMB`
+
+Version `v2.7` updates the R side and leaves the MFCL executables as in `v2.6`:
+
+- R 4.6.1 and Quarto 1.11.10. The base stays on Ubuntu 24.04; rocker builds
+  R 4.6.2 only on Ubuntu 26.04.
+- `TMB` 1.9.27 and `RTMB` 3.0, compiled from the CRAN source archives and
+  checked by SHA-256.
+- all other CRAN packages from the snapshot of 2026-12-22, which is also the
+  default repository for packages a job installs at run time.
+- `devtools`, `numDeriv` and `posterior` added.
+
+`/usr/local/share/tuna-flow/r-packages.tsv` lists every installed R package with
+its version, and the commit of those installed from GitHub or r-universe.
+`FLCore` (FLR r-universe), `FLR4MFCL`, `CondorBox` and `tandoori` (GitHub) are
+not pinned: a rebuild takes their current version. The base image, `vip` and
+Quarto are pinned; Ubuntu packages and the `fontawesome5` archive are not.
+
+`RTMB` 3.0 and the newer `TMB`, `RcppEigen` and `Matrix` can move numbers. Rerun
+jobs on the new digest and compare them with their references before using it.
 
 `mfclrtmb` itself remains a runtime-installed private package, like
 `mfclshiny` and `mfclkit`, so Kflow jobs can pin a branch or commit without
@@ -148,4 +168,11 @@ Build the public base image without private secrets:
 
 ```bash
 docker build tuna-flow/
+```
+
+Build the image and check it (R, TMB and RTMB versions, packages, MFCL
+executables, a model fit and a Quarto report):
+
+```bash
+bash tuna-flow/test.sh
 ```
