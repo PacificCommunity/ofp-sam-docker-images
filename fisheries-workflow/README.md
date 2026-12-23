@@ -8,12 +8,14 @@ installed when the image is built, so an analysis needs no package downloads.
 The runtime contains R 4.6.2, RTMB 3.0, TMB 1.9.27, RcppEigen 0.5.0.1-1, Matrix 1.7-8,
 jsonlite 2.1.0, Quarto 1.11.10 and its R reporting packages, on the
 rocker/r-ver 4.6.2 base. `packages.lock.json` pins every installed R source
-package with its SHA-256; the build stops if any installed version differs from
-the lock. Python coordinates jobs, records and SQLite files. Its observed
-version and the main R package versions are saved in
-`/opt/fisheries-runtime/runtime.json`. The image build checks a small RTMB fit
-and a Quarto HTML render; `test.sh` repeats the version check and also renders
-a Typst PDF.
+package with its SHA-256; `check-runtime.py` stops the build, and `test.sh`
+the publication, if any installed version differs from the lock. Python
+coordinates jobs, records and SQLite files. `/opt/fisheries-runtime/runtime.json`
+records the R, Quarto, R package, recommended package, Python, SQLite and
+system package versions. `test.sh` runs as a user without a home folder, as the
+workflow's jobs do, and checks a random-effects RTMB fit with warnings treated
+as errors and Quarto HTML and Typst PDF renders. System packages come from the
+base image's Ubuntu release and are recorded, not pinned.
 
 Analysis code and synthetic data are supplied by the demo checkout or release,
 so their revisions can be recorded independently of the software image.

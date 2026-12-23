@@ -22,7 +22,7 @@ RUN curl --fail --location --retry 3 \
     && ln -s "/opt/quarto-${QUARTO_VERSION}/bin/quarto" /usr/local/bin/quarto \
     && rm /tmp/quarto.tar.gz
 
-COPY packages.lock.json install-runtime.py smoke.qmd /opt/fisheries-runtime/
+COPY packages.lock.json install-runtime.py check-runtime.py smoke.qmd /opt/fisheries-runtime/
 RUN python /opt/fisheries-runtime/install-runtime.py
 
 WORKDIR /workspace
