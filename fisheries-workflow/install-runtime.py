@@ -7,22 +7,38 @@ import shutil
 import sqlite3
 import subprocess
 import tempfile
+import urllib.error
 import urllib.request
 
 ROOT = Path(__file__).resolve().parent
 lock = json.loads((ROOT / 'packages.lock.json').read_text())
+
+
+def download(package):
+    """Fetch a source package; CRAN moves it to Archive/ once it is superseded."""
+    current = package['url']
+    archived = current.replace('/contrib/', f"/contrib/Archive/{package['name']}/")
+    try:
+        response = urllib.request.urlopen(current, timeout=120)
+    except urllib.error.HTTPError as error:
+        if error.code != 404:
+            raise
+        response = urllib.request.urlopen(archived, timeout=120)
+    with response:
+        return response.read()
+
+
 with tempfile.TemporaryDirectory() as directory:
     for package in lock['packages']:
         archive = Path(directory, package['filename'])
-        with urllib.request.urlopen(package['url'], timeout=120) as response:
-            archive.write_bytes(response.read())
+        archive.write_bytes(download(package))
         assert hashlib.sha256(archive.read_bytes()).hexdigest() == package['sha256'], package['name']
         subprocess.run(['R', 'CMD', 'INSTALL', '--no-multiarch', str(archive)], check=True)
     subprocess.run(['Rscript', '--vanilla', '-e', '''
 library(RTMB)
 stopifnot(as.character(getRversion()) == "4.6.0")
-stopifnot(as.character(packageVersion("RTMB")) == "2.0")
-stopifnot(as.character(packageVersion("TMB")) == "1.9.25")
+stopifnot(as.character(packageVersion("RTMB")) == "3.0")
+stopifnot(as.character(packageVersion("TMB")) == "1.9.27")
 objective <- function(p) (p$mu - 2)^2
 ad <- MakeADFun(objective, list(mu = 0), silent = TRUE)
 fit <- nlminb(ad$par, ad$fn, ad$gr)
@@ -43,4 +59,9 @@ cat(jsonlite::toJSON(list(r = as.character(getRversion()),
     observed.update(python=platform.python_version(), sqlite=sqlite3.sqlite_version,
                     quarto=quarto, platform=platform.platform())
     (ROOT / 'runtime.json').write_text(json.dumps(observed, indent=2) + '\n')
+    subprocess.run(['Rscript', '--vanilla', '-e', '''
+ip <- installed.packages()[, c("Package", "Version", "LibPath")]
+write.table(ip[order(ip[, 1], ip[, 3]), ], commandArgs(TRUE), sep = "\\t",
+  row.names = FALSE, quote = FALSE)
+''', str(ROOT / 'r-packages.tsv')], check=True)
     print(json.dumps(observed, sort_keys=True))

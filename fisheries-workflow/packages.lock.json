@@ -1,5 +1,6 @@
 {
   "schema_version": 1,
+  "cran_snapshot": "https://p3m.dev/cran/2026-12-22",
   "packages": [
     {
       "name": "jsonlite",
@@ -19,27 +20,27 @@
     },
     {
       "name": "RcppEigen",
-      "version": "0.3.4.0.2",
-      "url": "https://cran.r-project.org/src/contrib/RcppEigen_0.3.4.0.2.tar.gz",
-      "filename": "RcppEigen_0.3.4.0.2.tar.gz",
-      "sha256": "ecad7ba2129fd48b7ebb825558d38492ed1f3a8934959e27fcd6688175e542bb",
-      "bytes": 1761745
+      "version": "0.5.0.1-1",
+      "url": "https://cran.r-project.org/src/contrib/RcppEigen_0.5.0.1-1.tar.gz",
+      "filename": "RcppEigen_0.5.0.1-1.tar.gz",
+      "sha256": "971de52a7c117689a7eaa32d6b0681c270ed5872da15c65ff177cf251ce77126",
+      "bytes": 1955332
     },
     {
       "name": "TMB",
-      "version": "1.9.25",
-      "url": "https://cran.r-project.org/src/contrib/TMB_1.9.25.tar.gz",
-      "filename": "TMB_1.9.25.tar.gz",
-      "sha256": "cf9663b29949cd5eaccb32e11900c9e07caec7d6ac4f17cfd938317dc33acff2",
-      "bytes": 781382
+      "version": "1.9.27",
+      "url": "https://cran.r-project.org/src/contrib/TMB_1.9.27.tar.gz",
+      "filename": "TMB_1.9.27.tar.gz",
+      "sha256": "d7224bfccfa9d7c3ed08ecd34d6ab0b9fcb1c5ca1fc3ee8938bf71943c3615d7",
+      "bytes": 784369
     },
     {
       "name": "RTMB",
-      "version": "2.0",
-      "url": "https://cran.r-project.org/src/contrib/RTMB_2.0.tar.gz",
-      "filename": "RTMB_2.0.tar.gz",
-      "sha256": "a87b21eb5b30071c702b6b45866dfd2ee2aee51d78da0cbf4fdab5d7c1454635",
-      "bytes": 684988
+      "version": "3.0",
+      "url": "https://cran.r-project.org/src/contrib/RTMB_3.0.tar.gz",
+      "filename": "RTMB_3.0.tar.gz",
+      "sha256": "c5ca5a21c715133adba66177faee258c11fea85e327fbc26301e92ea403020b6",
+      "bytes": 691018
     },
     {
       "name": "evaluate",
@@ -51,11 +52,11 @@
     },
     {
       "name": "xfun",
-      "version": "0.61",
-      "url": "https://cran.r-project.org/src/contrib/xfun_0.61.tar.gz",
-      "filename": "xfun_0.61.tar.gz",
-      "sha256": "b0deb0e2aff784e511545193e5583fc2df3a98bc877287280f19341661769530",
-      "bytes": 205446
+      "version": "0.64",
+      "url": "https://cran.r-project.org/src/contrib/xfun_0.64.tar.gz",
+      "filename": "xfun_0.64.tar.gz",
+      "sha256": "f48c2a0289165b8be2085fc6791c1e3c85919252d80b712c87a337b62cc5fa8b",
+      "bytes": 227060
     },
     {
       "name": "highr",
@@ -195,11 +196,11 @@
     },
     {
       "name": "sass",
-      "version": "0.4.10",
-      "url": "https://cran.r-project.org/src/contrib/sass_0.4.10.tar.gz",
-      "filename": "sass_0.4.10.tar.gz",
-      "sha256": "4adb4c243f74d811276529e346deaa064bce28dbfbb837208fc85f2c47b79b30",
-      "bytes": 3025163
+      "version": "0.5.0",
+      "url": "https://cran.r-project.org/src/contrib/sass_0.5.0.tar.gz",
+      "filename": "sass_0.5.0.tar.gz",
+      "sha256": "fd6b9d97190e2bf6f6f6b8d3c63f7c922c7563cb99e728749ed8f00e09099da7",
+      "bytes": 2952912
     },
     {
       "name": "bslib",
@@ -219,11 +220,11 @@
     },
     {
       "name": "tinytex",
-      "version": "0.61",
-      "url": "https://cran.r-project.org/src/contrib/tinytex_0.61.tar.gz",
-      "filename": "tinytex_0.61.tar.gz",
-      "sha256": "78300dc6163911c7de3efbe225c3bf455287c67886ed0e5a04fd347c6eaf2680",
-      "bytes": 38437
+      "version": "0.62",
+      "url": "https://cran.r-project.org/src/contrib/tinytex_0.62.tar.gz",
+      "filename": "tinytex_0.62.tar.gz",
+      "sha256": "c524363656ee4ebbc37242aa51f2f0efc8f3f14aeb976142a58f6774eecc89ce",
+      "bytes": 50066
     },
     {
       "name": "rmarkdown",
