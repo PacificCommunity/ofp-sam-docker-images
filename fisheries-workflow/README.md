@@ -5,17 +5,22 @@ All data preparation, GLM CPUE analyses, surplus-production assessments,
 MSE projections and QMD report jobs run inside this image. Packages are
 installed when the image is built, so an analysis needs no package downloads.
 
-The runtime contains R 4.6.0, RTMB 2.0, TMB 1.9.25, jsonlite 2.0.0,
+The runtime contains R 4.6.0, RTMB 3.0, TMB 1.9.27, jsonlite 2.0.0,
 Quarto 1.9.37 and its R reporting packages. Python coordinates jobs, records
 and SQLite files. Its observed version and all main R package versions are
-saved in `/opt/fisheries-runtime/runtime.json`. The image build checks a small
+saved in `/opt/fisheries-runtime/runtime.json`, and those of every installed R
+package in `/opt/fisheries-runtime/r-packages.tsv`. The image build checks a small
 RTMB fit and a genuine Quarto HTML render. Source packages and Quarto are
-verified against the SHA-256 values in the recipe and package lock.
+verified against the SHA-256 values in the recipe and package lock. The locked
+versions are those of the CRAN snapshot of 2026-12-22; the recommended packages
+(Matrix, MASS and others) are the ones that come with R 4.6.0 in the base image.
+Version `v1.1` has RTMB 2.0 and TMB 1.9.25: compare results before moving a job
+from one to the other.
 
 Analysis code and synthetic data are supplied by the demo checkout or release,
 so their revisions can be recorded independently of the software image.
 The publishing workflow creates the next version tag and `latest`.
-This revision is intended for `ghcr.io/pacificcommunity/fisheries-workflow:v1.1`.
+This revision is intended for `ghcr.io/pacificcommunity/fisheries-workflow:v1.2`.
 Use the resolved digest for execution and retain it with each job record.
 The published image uses Linux amd64; ARM machines require amd64 emulation.
 
@@ -24,7 +29,7 @@ The published image uses Linux amd64; ARM machines require amd64 emulation.
 From a checkout or unpacked release:
 
 ```bash
-image="ghcr.io/pacificcommunity/fisheries-workflow:v1.1"
+image="ghcr.io/pacificcommunity/fisheries-workflow:v1.2"
 docker pull --platform linux/amd64 "$image"
 runtime_image="$(docker inspect --format '{{index .RepoDigests 0}}' "$image")"
 mkdir -p outputs
