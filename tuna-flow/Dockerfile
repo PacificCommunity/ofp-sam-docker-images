@@ -1,12 +1,12 @@
 # syntax=docker/dockerfile:1.7
 
-# 4.6.1 is the last R 4.6 patch release that rocker builds on Ubuntu 24.04
-# (noble); 4.6.2 moved to 26.04, with other compilers and system libraries.
-FROM rocker/rstudio:4.6.1@sha256:8d262d11e2eb42af560df4ed77293aa57a71290254099602ad6052a05ac30484
+# rocker builds R 4.6.2 on Ubuntu 26.04 (resolute); the CRAN snapshot below has
+# to name the same Ubuntu release.
+FROM rocker/rstudio:4.6.2@sha256:23762dd13d008eaecb34c62bc3b16d00893b7594ae4714fcade82b4b4ebbadb6
 
 # Every CRAN package comes from this dated snapshot, except TMB and RTMB, which
 # are compiled from the CRAN source archives below.
-ARG CRAN_SNAPSHOT=https://p3m.dev/cran/__linux__/noble/2026-12-22
+ARG CRAN_SNAPSHOT=https://p3m.dev/cran/__linux__/resolute/2026-12-22
 ARG TMB_VERSION=1.9.27
 ARG TMB_SHA256=d7224bfccfa9d7c3ed08ecd34d6ab0b9fcb1c5ca1fc3ee8938bf71943c3615d7
 ARG RTMB_VERSION=3.0
@@ -84,7 +84,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libproj-dev \
     libssh2-1-dev \
     libssl-dev \
-    libtiff5-dev \
+    libtiff-dev \
     libudunits2-dev \
     libuv1-dev \
     libwebp-dev \

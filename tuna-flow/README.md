@@ -3,6 +3,7 @@
 Docker image for running tuna assessment Kflow workflows:
 
 ```text
+ghcr.io/pacificcommunity/tuna-flow:v2.8
 ghcr.io/pacificcommunity/tuna-flow:v2.7
 ghcr.io/pacificcommunity/tuna-flow:v2.6
 ghcr.io/pacificcommunity/tuna-flow:v2.5
@@ -38,7 +39,7 @@ Current MFCL executable:
   - `/home/mfcl/mfclo64_2026`
   - `/home/mfcl/mfclo64_2026_07_26_v26_tag_premix_rr_fix`
 
-`tuna-flow:v2.6` and `v2.7` contain a custom build based on MULTIFAN-CL 2.2.7.9. It
+`tuna-flow:v2.6` to `v2.8` contain a custom build based on MULTIFAN-CL 2.2.7.9. It
 retains the strict conditional post-mixing tag bootstrap interface and the DM
 report guard from `v2.5`. It also applies tag flag 2 consistently by excluding
 reporting rates from expected tag returns during pre-mixing periods.
@@ -86,10 +87,26 @@ Version `v2.1` preinstalls the public RTMB toolchain used by `mfclrtmb`:
 - `TMB`
 - `RTMB`
 
-Version `v2.7` updates the R side and leaves the MFCL executables as in `v2.6`:
+Version `v2.8` moves to R 4.6.2 on Ubuntu 26.04:
 
-- R 4.6.1 and Quarto 1.11.10. The base stays on Ubuntu 24.04; rocker builds
-  R 4.6.2 only on Ubuntu 26.04.
+- base `rocker/rstudio:4.6.2`, pinned by digest. The operating system changes
+  from Ubuntu 24.04 to 26.04, and with it GCC (13.3 to 15.2), OpenBLAS (0.3.26 to
+  0.3.32), LAPACK, GDAL, GEOS, PROJ, TeX Live, Python (3.12 to 3.14) and
+  ImageMagick (6 to 7; `convert`, `identify` and `mogrify` are still there).
+- CRAN packages from the snapshot of 2026-12-22, now the binaries built for
+  Ubuntu 26.04. Apart from those that come with R, every package has the same
+  version as in `v2.7`.
+- `TMB` 1.9.27, `RTMB` 3.0 and Quarto 1.11.10 as in `v2.7`; `TMB` and `RTMB` are
+  compiled with the new compiler.
+- the MFCL executables are the same files. They are statically linked, so they
+  need no system libraries.
+
+The new compiler, OpenBLAS and LAPACK can move numbers slightly. Compare jobs
+with their references on the new digest before using it.
+
+Version `v2.7` updated the R side and left the MFCL executables as in `v2.6`:
+
+- R 4.6.1 on Ubuntu 24.04, and Quarto 1.11.10.
 - `TMB` 1.9.27 and `RTMB` 3.0, compiled from the CRAN source archives and
   checked by SHA-256.
 - all other CRAN packages from the snapshot of 2026-12-22, which is also the
