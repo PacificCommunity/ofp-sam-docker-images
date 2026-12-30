@@ -8,6 +8,7 @@ for (p in c("SparseNUTS", "StanEstimators", "posterior", "rstan", "tmbstan", "nu
   cat(p, as.character(packageVersion(p)), "\n")
 }
 library(RTMB)
+stopifnot(packageVersion("RTMB") == "3.0", packageVersion("TMB") == "1.9.27")
 y <- c(1.2, 0.7, 1.9, 1.4, 0.3, 1.1)
 model <- function(p) -sum(dnorm(y, p$mu, 1, log = TRUE)) - dnorm(p$mu, 0, 10, log = TRUE)
 obj <- MakeADFun(model, list(mu = 0), silent = TRUE)
